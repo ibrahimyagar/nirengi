@@ -9,6 +9,7 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="WireMock.Net" />
   </ItemGroup>
 
   <ItemGroup>
@@ -17,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Nirengi.Core\Nirengi.Core.csproj" />
+    <ProjectReference Include="..\..\src\Nirengi.Infrastructure\Nirengi.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>
