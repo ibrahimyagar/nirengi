@@ -44,10 +44,14 @@ docker compose up -d --build
 | Docs | http://localhost:8080/docs |
 | Ready | http://localhost:8080/health/ready |
 
+**Auth:** Public GET’ler açıktır. Sync, webhook yönetimi ve uygulama sağlık kontrolü `X-Api-Key` (veya `Authorization: Bearer`) ister. Demo seed anahtarı: `nirengi-demo-key` (yalnızca hash DB’de).
+
 ```bash
 # İlk senkron (Arnavutköy açık veri)
-curl -X POST http://localhost:8080/api/v1/sources/arnavutkoy-ckan/sync
+curl -X POST http://localhost:8080/api/v1/sources/arnavutkoy-ckan/sync \
+  -H "X-Api-Key: nirengi-demo-key"
 curl http://localhost:8080/api/v1/datasets
+curl http://localhost:8080/api/v1/apps
 ```
 
 Geliştirme modu (hot reload):
@@ -71,7 +75,7 @@ Yayın detayları: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 - [ ] Fly.io / Neon genel internet linki (hesap + `fly deploy`)
 - [x] Hangfire zamanlanmış sync + dashboard (`/hangfire`)
 - [x] Blazor portal (özet, uygulamalar, kaynaklar, veri)
-- [ ] API key, webhook, uygulama sağlık kontrolü (DB)
+- [x] API key, webhook, uygulama sağlık kontrolü (DB)
 
 ## Demo
 

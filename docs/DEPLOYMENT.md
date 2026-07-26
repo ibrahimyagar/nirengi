@@ -17,8 +17,26 @@ docker compose up -d --build
 İlk sync:
 
 ```bash
-curl -X POST http://localhost:8080/api/v1/sources/arnavutkoy-ckan/sync
+curl -X POST http://localhost:8080/api/v1/sources/arnavutkoy-ckan/sync \
+  -H "X-Api-Key: nirengi-demo-key"
 curl http://localhost:8080/api/v1/datasets
+curl http://localhost:8080/api/v1/apps
+```
+
+Webhook kaydı (HMAC imzalı `sync.completed` olayları):
+
+```bash
+curl -X POST http://localhost:8080/api/v1/webhooks \
+  -H "X-Api-Key: nirengi-demo-key" \
+  -H "Content-Type: application/json" \
+  -d "{\"name\":\"demo\",\"url\":\"https://webhook.site/...\",\"secret\":\"whsec_demo\"}"
+```
+
+Uygulama sağlık kontrolü:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/apps/nirengi-api/health-check \
+  -H "X-Api-Key: nirengi-demo-key"
 ```
 
 Durdurma: `docker compose down` (veri volume kalır). Volume silmek için: `docker compose down -v`.
@@ -56,7 +74,9 @@ https://nirengi-api.fly.dev/health/ready
 |----------|--------|
 | `ConnectionStrings__Nirengi` | PostgreSQL |
 | `Nirengi__ApplyMigrations` | `true` → açılışta migrate |
-| `Nirengi__SeedDemoData` | `true` → demo kaynak/mahalle seed |
+| `Nirengi__SeedDemoData` | `true` → demo kaynak/mahalle/API key/apps seed |
+| `Nirengi__SyncCron` | Hangfire sync cron (varsayılan saatlik) |
+| `Nirengi__HealthCheckCron` | Katalog sağlık kontrolü cron (varsayılan `*/15 * * * *`) |
 
 ## 3) GitHub Actions (opsiyonel)
 

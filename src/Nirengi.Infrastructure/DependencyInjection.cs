@@ -5,13 +5,19 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Nirengi.Core.Auth;
 using Nirengi.Core.Connectors;
 using Nirengi.Core.Enums;
+using Nirengi.Core.Health;
 using Nirengi.Core.Ingest;
+using Nirengi.Core.Webhooks;
+using Nirengi.Infrastructure.Auth;
 using Nirengi.Infrastructure.Connectors;
+using Nirengi.Infrastructure.Health;
 using Nirengi.Infrastructure.Ingest;
 using Nirengi.Infrastructure.Jobs;
 using Nirengi.Infrastructure.Persistence;
+using Nirengi.Infrastructure.Webhooks;
 
 namespace Nirengi.Infrastructure;
 
@@ -34,10 +40,26 @@ public static class DependencyInjection
                 "Nirengi/0.1 (+independent-demo; open-data-only)");
         });
 
+        services.AddHttpClient("nirengi-webhooks", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(15);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Nirengi-Webhook/0.1");
+        });
+
+        services.AddHttpClient("nirengi-health", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(10);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Nirengi-Health/0.1");
+        });
+
         services.AddTransient<ISourceConnector>(sp => sp.GetRequiredService<CkanConnector>());
         services.AddTransient<IConnectorResolver, ConnectorResolver>();
         services.AddScoped<IIngestService, IngestService>();
+        services.AddScoped<IApiKeyValidator, ApiKeyValidator>();
+        services.AddScoped<IWebhookDispatcher, WebhookDispatcher>();
+        services.AddScoped<IAppHealthChecker, AppHealthChecker>();
         services.AddTransient<SyncEnabledSourcesJob>();
+        services.AddTransient<CheckAppHealthJob>();
 
         services.AddHangfire(config => config
             .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
@@ -66,11 +88,17 @@ public static class DependencyInjection
             DashboardTitle = "Nirengi Jobs (demo)"
         });
 
-        var cron = configuration["Nirengi:SyncCron"] ?? Cron.Hourly();
+        var syncCron = configuration["Nirengi:SyncCron"] ?? Cron.Hourly();
         RecurringJob.AddOrUpdate<SyncEnabledSourcesJob>(
             "sync-enabled-sources",
             job => job.ExecuteAsync(CancellationToken.None),
-            cron);
+            syncCron);
+
+        var healthCron = configuration["Nirengi:HealthCheckCron"] ?? "*/15 * * * *";
+        RecurringJob.AddOrUpdate<CheckAppHealthJob>(
+            "check-app-health",
+            job => job.ExecuteAsync(CancellationToken.None),
+            healthCron);
     }
 }
 

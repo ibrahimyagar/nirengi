@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Nirengi.Core.Connectors;
 using Nirengi.Core.Entities;
 using Nirengi.Core.Enums;
+using Nirengi.Core.Webhooks;
 using Nirengi.Infrastructure;
 using Nirengi.Infrastructure.Ingest;
 using Nirengi.Infrastructure.Persistence;
@@ -80,7 +81,7 @@ public sealed class IngestServiceTests : IAsyncLifetime
         };
 
         var resolver = new ConnectorResolver([new FixedConnector(fetch)]);
-        var ingest = new IngestService(db, resolver, NullLogger<IngestService>.Instance);
+        var ingest = new IngestService(db, resolver, NoopWebhooks.Instance, NullLogger<IngestService>.Instance);
 
         var first = await ingest.SyncAsync(source.Id);
         var second = await ingest.SyncAsync(source.Id);
@@ -115,8 +116,8 @@ public sealed class IngestServiceTests : IAsyncLifetime
         var v1 = BuildFetch("""{"id":"res-1","v":1}""");
         var v2 = BuildFetch("""{"id":"res-1","v":2}""");
 
-        var ingest1 = new IngestService(db, new ConnectorResolver([new FixedConnector(v1)]), NullLogger<IngestService>.Instance);
-        var ingest2 = new IngestService(db, new ConnectorResolver([new FixedConnector(v2)]), NullLogger<IngestService>.Instance);
+        var ingest1 = new IngestService(db, new ConnectorResolver([new FixedConnector(v1)]), NoopWebhooks.Instance, NullLogger<IngestService>.Instance);
+        var ingest2 = new IngestService(db, new ConnectorResolver([new FixedConnector(v2)]), NoopWebhooks.Instance, NullLogger<IngestService>.Instance);
 
         await ingest1.SyncAsync(source.Id);
         var second = await ingest2.SyncAsync(source.Id);
@@ -193,5 +194,13 @@ public sealed class IngestServiceTests : IAsyncLifetime
 
         public Task<ConnectorFetchResult> FetchAsync(Source source, CancellationToken cancellationToken = default)
             => Task.FromResult(result);
+    }
+
+    private sealed class NoopWebhooks : IWebhookDispatcher
+    {
+        public static NoopWebhooks Instance { get; } = new();
+
+        public Task DispatchSyncCompletedAsync(Source source, SourceRun run, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
     }
 }

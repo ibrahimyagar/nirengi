@@ -2,8 +2,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Nirengi.Core.Connectors;
 using Nirengi.Core.Entities;
+using Nirengi.Core.Enums;
 using Nirengi.Core.Hashing;
 using Nirengi.Core.Ingest;
+using Nirengi.Core.Webhooks;
 using Nirengi.Infrastructure.Persistence;
 
 namespace Nirengi.Infrastructure.Ingest;
@@ -15,6 +17,7 @@ namespace Nirengi.Infrastructure.Ingest;
 public sealed class IngestService(
     NirengiDbContext db,
     IConnectorResolver connectorResolver,
+    IWebhookDispatcher webhooks,
     ILogger<IngestService> logger) : IIngestService
 {
     public async Task<SourceRun> SyncAsync(Guid sourceId, CancellationToken cancellationToken = default)
@@ -60,6 +63,9 @@ public sealed class IngestService(
             logger.LogInformation(
                 "Sync tamamlandı. Source={Code} Fetched={Fetched} Upserted={Upserted} Skipped={Skipped}",
                 source.Code, fetched, upserted, skipped);
+
+            if (run.Status == SourceRunStatus.Succeeded)
+                await webhooks.DispatchSyncCompletedAsync(source, run, cancellationToken);
 
             return run;
         }

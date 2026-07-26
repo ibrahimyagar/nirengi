@@ -1,6 +1,5 @@
 using System.Net.Http.Json;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace Nirengi.Web.Services;
 
@@ -28,6 +27,9 @@ public sealed class NirengiApiClient(HttpClient http)
     public Task<SourceRunsResponse?> GetRunsAsync(string code, CancellationToken ct = default)
         => http.GetFromJsonAsync<SourceRunsResponse>($"api/v1/sources/{Uri.EscapeDataString(code)}/runs", JsonOptions, ct);
 
+    public Task<PagedApps?> GetAppsAsync(CancellationToken ct = default)
+        => http.GetFromJsonAsync<PagedApps>("api/v1/apps", JsonOptions, ct);
+
     public async Task<SyncResponse?> SyncAsync(string code, CancellationToken ct = default)
     {
         var response = await http.PostAsync($"api/v1/sources/{Uri.EscapeDataString(code)}/sync", null, ct);
@@ -49,3 +51,5 @@ public sealed record SourceRunsResponse(string Source, List<RunDto> Items);
 public sealed record RunDto(Guid Id, string Status, DateTimeOffset StartedAt, DateTimeOffset? FinishedAt, int ItemsFetched, int ItemsUpserted, int ItemsSkipped, int? DurationMs, string? Error);
 public sealed record SyncResponse(string Source, Guid Id, string Status, int ItemsFetched, int ItemsUpserted, int ItemsSkipped, int? DurationMs, string? Error);
 public sealed record HealthReady(string Status, bool Database);
+public sealed record PagedApps(List<AppDto> Items, int Total);
+public sealed record AppDto(Guid Id, string Code, string Name, string Owner, string Url, string? HealthUrl, string HealthStatus, DateTimeOffset? LastCheckedAt, string? LastError);

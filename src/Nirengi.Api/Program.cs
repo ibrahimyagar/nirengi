@@ -1,9 +1,12 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Nirengi.Api.Http;
+using Nirengi.Core.Entities;
 using Nirengi.Core.Enums;
+using Nirengi.Core.Health;
 using Nirengi.Core.Ingest;
 using Nirengi.Infrastructure;
+using Nirengi.Infrastructure.Auth;
 using Nirengi.Infrastructure.Persistence;
 using Scalar.AspNetCore;
 
@@ -77,6 +80,7 @@ app.MapGet("/", () => Results.Ok(new
     docs = "/docs",
     hangfire = "/hangfire",
     openapi = "/openapi/v1.json",
+    auth = "Public GET açık; sync / webhook / app yönetim POST'ları X-Api-Key veya Bearer ister.",
     disclaimer = "Herhangi bir kurumun resmî ürünü değildir."
 }));
 
@@ -190,7 +194,8 @@ sources.MapPost("/{code}/sync", async (
         ? Results.Ok(body)
         : Results.Json(body, statusCode: StatusCodes.Status502BadGateway);
 })
-.WithName("SyncSource");
+.WithName("SyncSource")
+.RequireApiKey();
 
 app.MapGet("/api/v1/datasets", async (HttpContext http, NirengiDbContext db, CancellationToken ct) =>
 {
@@ -286,6 +291,140 @@ app.MapGet("/api/v1/records/{id:guid}", async (Guid id, HttpContext http, Nireng
 .WithName("GetRecord")
 .WithTags("Records");
 
+var appsApi = app.MapGroup("/api/v1/apps").WithTags("Apps");
+
+appsApi.MapGet("/", async (HttpContext http, NirengiDbContext db, CancellationToken ct) =>
+{
+    var items = await db.CatalogApps
+        .Where(a => a.IsEnabled)
+        .OrderBy(a => a.SortOrder)
+        .ThenBy(a => a.Name)
+        .Select(a => new
+        {
+            a.Id,
+            a.Code,
+            a.Name,
+            a.Owner,
+            a.Url,
+            a.HealthUrl,
+            healthStatus = a.HealthStatus.ToString(),
+            a.LastCheckedAt,
+            a.LastError
+        })
+        .ToListAsync(ct);
+
+    return ETagResults.OkWithETag(http, new { items, total = items.Count });
+})
+.WithName("ListApps");
+
+appsApi.MapPost("/{code}/health-check", async (
+    string code,
+    NirengiDbContext db,
+    IAppHealthChecker checker,
+    CancellationToken ct) =>
+{
+    var catalogApp = await db.CatalogApps.FirstOrDefaultAsync(a => a.Code == code, ct);
+    if (catalogApp is null)
+    {
+        return Results.Problem(
+            title: "Uygulama bulunamadı",
+            detail: $"'{code}' kodlu uygulama yok.",
+            statusCode: StatusCodes.Status404NotFound);
+    }
+
+    var checkedApp = await checker.CheckAsync(catalogApp.Id, ct);
+    return Results.Ok(new
+    {
+        checkedApp.Code,
+        checkedApp.Name,
+        healthStatus = checkedApp.HealthStatus.ToString(),
+        checkedApp.LastCheckedAt,
+        checkedApp.LastError
+    });
+})
+.WithName("CheckAppHealth")
+.RequireApiKey();
+
+var webhooks = app.MapGroup("/api/v1/webhooks").WithTags("Webhooks").RequireApiKey();
+
+webhooks.MapGet("/", async (NirengiDbContext db, CancellationToken ct) =>
+{
+    var items = await db.WebhookEndpoints
+        .OrderByDescending(w => w.CreatedAt)
+        .Select(w => new
+        {
+            w.Id,
+            w.Name,
+            w.Url,
+            w.IsEnabled,
+            w.CreatedAt
+        })
+        .ToListAsync(ct);
+
+    return Results.Ok(new { items, total = items.Count });
+})
+.WithName("ListWebhooks");
+
+webhooks.MapPost("/", async (
+    [FromBody] CreateWebhookRequest body,
+    NirengiDbContext db,
+    CancellationToken ct) =>
+{
+    if (body is null
+        || string.IsNullOrWhiteSpace(body.Name)
+        || string.IsNullOrWhiteSpace(body.Url)
+        || string.IsNullOrWhiteSpace(body.Secret))
+    {
+        return Results.Problem(
+            title: "Geçersiz istek",
+            detail: "name, url ve secret zorunlu.",
+            statusCode: StatusCodes.Status400BadRequest);
+    }
+
+    try
+    {
+        var endpoint = WebhookEndpoint.Create(body.Name, body.Url, body.Secret);
+        db.WebhookEndpoints.Add(endpoint);
+        await db.SaveChangesAsync(ct);
+
+        return Results.Created($"/api/v1/webhooks/{endpoint.Id}", new
+        {
+            endpoint.Id,
+            endpoint.Name,
+            endpoint.Url,
+            endpoint.IsEnabled,
+            endpoint.CreatedAt
+        });
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.Problem(
+            title: "Geçersiz webhook",
+            detail: ex.Message,
+            statusCode: StatusCodes.Status400BadRequest);
+    }
+})
+.WithName("CreateWebhook");
+
+webhooks.MapDelete("/{id:guid}", async (Guid id, NirengiDbContext db, CancellationToken ct) =>
+{
+    var endpoint = await db.WebhookEndpoints.FirstOrDefaultAsync(w => w.Id == id, ct);
+    if (endpoint is null)
+    {
+        return Results.Problem(
+            title: "Webhook bulunamadı",
+            detail: $"Id={id}",
+            statusCode: StatusCodes.Status404NotFound);
+    }
+
+    db.WebhookEndpoints.Remove(endpoint);
+    await db.SaveChangesAsync(ct);
+    return Results.NoContent();
+})
+.WithName("DeleteWebhook");
+
 app.Run();
+
+public sealed record CreateWebhookRequest(string Name, string Url, string Secret);
 
 public partial class Program;
