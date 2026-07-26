@@ -1,15 +1,23 @@
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Nirengi.Core.Entities;
+using Nirengi.Api.Http;
 using Nirengi.Core.Enums;
 using Nirengi.Core.Ingest;
 using Nirengi.Infrastructure;
 using Nirengi.Infrastructure.Persistence;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddOpenApi();
 
 var app = builder.Build();
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {
@@ -36,15 +44,26 @@ if (app.Environment.IsDevelopment())
     }
 }
 
+app.MapOpenApi();
+app.MapScalarApiReference("/docs", options =>
+{
+    options.WithTitle("Nirengi API");
+    options.WithDefaultHttpClient(ScalarTarget.CSharp, ScalarClient.HttpClient);
+});
+
 app.MapGet("/", () => Results.Ok(new
 {
     name = "Nirengi API",
     status = "ok",
-    message = "Bağımsız demo — ingest hattı hazır.",
+    message = "Bağımsız demo — OpenAPI hazır.",
+    docs = "/docs",
+    openapi = "/openapi/v1.json",
     disclaimer = "Herhangi bir kurumun resmî ürünü değildir."
 }));
 
-app.MapGet("/health/live", () => Results.Ok(new { status = "alive" }));
+app.MapGet("/health/live", () => Results.Ok(new { status = "alive" }))
+    .WithName("HealthLive")
+    .WithTags("Health");
 
 app.MapGet("/health/ready", async (NirengiDbContext db, CancellationToken ct) =>
 {
@@ -59,11 +78,13 @@ app.MapGet("/health/ready", async (NirengiDbContext db, CancellationToken ct) =>
     {
         return Results.Json(new { status = "not-ready", database = false }, statusCode: 503);
     }
-});
+})
+.WithName("HealthReady")
+.WithTags("Health");
 
-var sources = app.MapGroup("/api/v1/sources");
+var sources = app.MapGroup("/api/v1/sources").WithTags("Sources");
 
-sources.MapGet("/", async (NirengiDbContext db, CancellationToken ct) =>
+sources.MapGet("/", async (HttpContext http, NirengiDbContext db, CancellationToken ct) =>
 {
     var items = await db.Sources
         .OrderBy(s => s.Name)
@@ -80,14 +101,20 @@ sources.MapGet("/", async (NirengiDbContext db, CancellationToken ct) =>
         })
         .ToListAsync(ct);
 
-    return Results.Ok(new { items, total = items.Count });
-});
+    return ETagResults.OkWithETag(http, new { items, total = items.Count });
+})
+.WithName("ListSources");
 
 sources.MapGet("/{code}/runs", async (string code, NirengiDbContext db, CancellationToken ct) =>
 {
     var source = await db.Sources.FirstOrDefaultAsync(s => s.Code == code, ct);
     if (source is null)
-        return Results.NotFound(new { title = "Source bulunamadı", code });
+    {
+        return Results.Problem(
+            title: "Source bulunamadı",
+            detail: $"'{code}' kodlu kaynak yok.",
+            statusCode: StatusCodes.Status404NotFound);
+    }
 
     var items = await db.SourceRuns
         .Where(r => r.SourceId == source.Id)
@@ -108,7 +135,8 @@ sources.MapGet("/{code}/runs", async (string code, NirengiDbContext db, Cancella
         .ToListAsync(ct);
 
     return Results.Ok(new { source = source.Code, items });
-});
+})
+.WithName("ListSourceRuns");
 
 sources.MapPost("/{code}/sync", async (
     string code,
@@ -118,7 +146,12 @@ sources.MapPost("/{code}/sync", async (
 {
     var source = await db.Sources.FirstOrDefaultAsync(s => s.Code == code, ct);
     if (source is null)
-        return Results.NotFound(new { title = "Source bulunamadı", code });
+    {
+        return Results.Problem(
+            title: "Source bulunamadı",
+            detail: $"'{code}' kodlu kaynak yok.",
+            statusCode: StatusCodes.Status404NotFound);
+    }
 
     var run = await ingest.SyncAsync(source.Id, ct);
 
@@ -137,9 +170,10 @@ sources.MapPost("/{code}/sync", async (
     return run.Status == SourceRunStatus.Succeeded
         ? Results.Ok(body)
         : Results.Json(body, statusCode: StatusCodes.Status502BadGateway);
-});
+})
+.WithName("SyncSource");
 
-app.MapGet("/api/v1/datasets", async (NirengiDbContext db, CancellationToken ct) =>
+app.MapGet("/api/v1/datasets", async (HttpContext http, NirengiDbContext db, CancellationToken ct) =>
 {
     var items = await db.Datasets
         .OrderBy(d => d.Title)
@@ -155,10 +189,13 @@ app.MapGet("/api/v1/datasets", async (NirengiDbContext db, CancellationToken ct)
         })
         .ToListAsync(ct);
 
-    return Results.Ok(new { items, total = items.Count });
-});
+    return ETagResults.OkWithETag(http, new { items, total = items.Count });
+})
+.WithName("ListDatasets")
+.WithTags("Datasets");
 
 app.MapGet("/api/v1/records", async (
+    HttpContext http,
     NirengiDbContext db,
     string? dataset,
     int page = 1,
@@ -192,8 +229,43 @@ app.MapGet("/api/v1/records", async (
         })
         .ToListAsync(ct);
 
-    return Results.Ok(new { items, page, size, total });
-});
+    return ETagResults.OkWithETag(http, new { items, page, size, total });
+})
+.WithName("ListRecords")
+.WithTags("Records");
+
+app.MapGet("/api/v1/records/{id:guid}", async (Guid id, HttpContext http, NirengiDbContext db, CancellationToken ct) =>
+{
+    var record = await db.Records
+        .Where(r => r.Id == id)
+        .Select(r => new
+        {
+            r.Id,
+            r.ExternalId,
+            r.Title,
+            r.Summary,
+            r.Category,
+            r.OccurredAt,
+            datasetCode = r.Dataset.Code,
+            r.PayloadJson,
+            r.ContentHash,
+            r.FirstSeenAt,
+            r.LastSeenAt
+        })
+        .FirstOrDefaultAsync(ct);
+
+    if (record is null)
+    {
+        return Results.Problem(
+            title: "Kayıt bulunamadı",
+            detail: $"Id={id}",
+            statusCode: StatusCodes.Status404NotFound);
+    }
+
+    return ETagResults.OkWithETag(http, record);
+})
+.WithName("GetRecord")
+.WithTags("Records");
 
 app.Run();
 

@@ -50,7 +50,7 @@ dotnet test
 - [x] Domain modeli + EF Core + migration
 - [x] CKAN konnektörü + WireMock testleri
 - [x] Ingest pipeline (idempotent upsert) + Testcontainers
-- [ ] Public read API + OpenAPI (kısmen: datasets/records var)
+- [x] Public read API + OpenAPI/Scalar + ETag + ProblemDetails
 - [ ] Canlı deploy
 - [ ] Blazor portal + uygulama kataloğu
 - [ ] API key, webhook, zengin testler + CI

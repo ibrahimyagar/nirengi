@@ -19,8 +19,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Api referansı yok: çalışan Nirengi.Api.exe DLL kilidi oluşturmasın diye. -->
     <ProjectReference Include="..\..\src\Nirengi.Infrastructure\Nirengi.Infrastructure.csproj" />
-    <ProjectReference Include="..\..\src\Nirengi.Api\Nirengi.Api.csproj" />
   </ItemGroup>
 
 </Project>
