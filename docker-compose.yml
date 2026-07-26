@@ -16,5 +16,27 @@
       timeout: 5s
       retries: 10
 
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nirengi-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Nirengi: Host=postgres;Port=5432;Database=nirengi;Username=nirengi;Password=nirengi
+      Nirengi__ApplyMigrations: "true"
+      Nirengi__SeedDemoData: "true"
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+
 volumes:
   nirengi_pgdata:

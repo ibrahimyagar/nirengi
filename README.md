@@ -16,7 +16,8 @@ Dağınık açık veriyi tek omurgada toplar; hem insan (portal / MyApps tarzı 
 | DB | PostgreSQL 17 | JSONB + full-text search |
 | API | ASP.NET Core Minimal API | İnce, test edilebilir endpoint'ler |
 | UI | Blazor WebAssembly | Tek dil; API'yi HTTP ile tüketür |
-| Test | xUnit (+ sonra Testcontainers) | Gerçek DB'ye karşı test |
+| Test | xUnit + Testcontainers | Gerçek DB'ye karşı test |
+| Docs | OpenAPI + Scalar | `/docs` üzerinden canlı deneme |
 
 ## Çözüm yapısı
 
@@ -31,18 +32,33 @@ tests/
   Nirengi.IntegrationTests/
 ```
 
-## Yerel çalıştırma
+## Yerel çalıştırma (Docker — önerilen)
 
 ```bash
-# PostgreSQL
-docker compose up -d
+docker compose up -d --build
+```
 
-# API
+| Ne | Adres |
+|----|--------|
+| API | http://localhost:8080 |
+| Docs | http://localhost:8080/docs |
+| Ready | http://localhost:8080/health/ready |
+
+```bash
+# İlk senkron (Arnavutköy açık veri)
+curl -X POST http://localhost:8080/api/v1/sources/arnavutkoy-ckan/sync
+curl http://localhost:8080/api/v1/datasets
+```
+
+Geliştirme modu (hot reload):
+
+```bash
+docker compose up -d postgres
 dotnet run --project src/Nirengi.Api
-
-# Testler
 dotnet test
 ```
+
+Yayın detayları: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 
 ## Yol haritası
 
@@ -51,10 +67,12 @@ dotnet test
 - [x] CKAN konnektörü + WireMock testleri
 - [x] Ingest pipeline (idempotent upsert) + Testcontainers
 - [x] Public read API + OpenAPI/Scalar + ETag + ProblemDetails
-- [ ] Canlı deploy
+- [x] Docker Compose ile çalışır yayın (localhost:8080)
+- [ ] Fly.io / Neon genel internet linki (hesap + `fly deploy`)
 - [ ] Blazor portal + uygulama kataloğu
-- [ ] API key, webhook, zengin testler + CI
+- [ ] API key, webhook, Hangfire
 
 ## Demo
 
-(Canlı link 1. hafta sonunda eklenecek.)
+- **Yerel canlı:** http://localhost:8080/docs  
+- İnternet linki: Fly hesabı açılınca README'ye eklenecek.

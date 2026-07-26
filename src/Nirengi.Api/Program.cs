@@ -19,7 +19,10 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
-if (app.Environment.IsDevelopment())
+var applyMigrations = builder.Configuration.GetValue("Nirengi:ApplyMigrations", app.Environment.IsDevelopment());
+var seedDemoData = builder.Configuration.GetValue("Nirengi:SeedDemoData", app.Environment.IsDevelopment());
+
+if (applyMigrations || seedDemoData)
 {
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<NirengiDbContext>();
@@ -29,18 +32,26 @@ if (app.Environment.IsDevelopment())
     {
         if (await db.Database.CanConnectAsync())
         {
-            await db.Database.MigrateAsync();
-            await DemoDataSeeder.SeedAsync(db);
-            logger.LogInformation("Veritabanı migration + seed tamam.");
+            if (applyMigrations)
+            {
+                await db.Database.MigrateAsync();
+                logger.LogInformation("Migration uygulandı.");
+            }
+
+            if (seedDemoData)
+            {
+                await DemoDataSeeder.SeedAsync(db);
+                logger.LogInformation("Demo seed tamam.");
+            }
         }
         else
         {
-            logger.LogWarning("PostgreSQL'e bağlanılamadı. `docker compose up -d` çalıştırın.");
+            logger.LogWarning("PostgreSQL'e bağlanılamadı.");
         }
     }
     catch (Exception ex)
     {
-        logger.LogWarning(ex, "Migration/seed atlandı (DB hazır değil). API ayakta kalıyor.");
+        logger.LogWarning(ex, "Migration/seed atlandı. API ayakta kalıyor.");
     }
 }
 
@@ -55,7 +66,7 @@ app.MapGet("/", () => Results.Ok(new
 {
     name = "Nirengi API",
     status = "ok",
-    message = "Bağımsız demo — OpenAPI hazır.",
+    message = "Bağımsız demo — container hazır.",
     docs = "/docs",
     openapi = "/openapi/v1.json",
     disclaimer = "Herhangi bir kurumun resmî ürünü değildir."

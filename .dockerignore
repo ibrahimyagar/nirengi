@@ -1,0 +1,17 @@
+**/.git
+**/.vs
+**/bin
+**/obj
+**/artifacts
+**/.idea
+**/node_modules
+**/*.user
+**/*.md
+!README.md
+tests/
+src/Nirengi.Web/
+.github/
+deploy/*.md
+.dockerignore
+Dockerfile
+docker-compose*.yml
