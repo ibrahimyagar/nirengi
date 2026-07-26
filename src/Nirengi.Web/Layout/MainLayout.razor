@@ -1,3 +1,22 @@
 ﻿@inherits LayoutComponentBase
 
-@Body
+<div class="shell">
+    <header class="top">
+        <a class="brand" href="">Nirengi</a>
+        <nav>
+            <NavLink href="" Match="NavLinkMatch.All">Özet</NavLink>
+            <NavLink href="apps">Uygulamalar</NavLink>
+            <NavLink href="sources">Kaynaklar</NavLink>
+            <NavLink href="data">Veri</NavLink>
+        </nav>
+        <span class="badge">bağımsız demo</span>
+    </header>
+    <main class="content">
+        @Body
+    </main>
+    <footer class="foot">
+        Bağımsız demo projesidir — herhangi bir kurumun resmî ürünü değildir.
+        API: <a href="http://localhost:8080/docs" target="_blank" rel="noopener">/docs</a>
+        · Jobs: <a href="http://localhost:8080/hangfire" target="_blank" rel="noopener">/hangfire</a>
+    </footer>
+</div>

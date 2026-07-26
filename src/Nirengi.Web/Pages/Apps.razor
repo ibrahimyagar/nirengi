@@ -1,0 +1,49 @@
+@page "/apps"
+
+<PageTitle>Nirengi — Uygulamalar</PageTitle>
+
+<section class="hero-block">
+    <p class="eyebrow">MyApps tarzı katalog</p>
+    <h1>Uygulamalar</h1>
+    <p class="lead">Personelin girdiği tek kapı. Demo kutucukları; canlı sağlık kontrolü sonraki adımda DB’ye bağlanacak.</p>
+</section>
+
+<div class="app-grid">
+    @foreach (var app in _apps)
+    {
+        <a class="app-tile" href="@app.Url" target="_blank" rel="noopener">
+            <span class="app-status @app.StatusClass" title="@app.StatusLabel"></span>
+            <strong>@app.Name</strong>
+            <span class="muted">@app.Owner</span>
+        </a>
+    }
+</div>
+
+@code {
+    private readonly List<AppTile> _apps =
+    [
+        new("E-Belediye", "Vatandaş işlemleri", "https://e-hizmetler.arnavutkoy.bel.tr", "up"),
+        new("E-İmar", "Ruhsat / OMİS", "https://e-imar.arnavutkoy.bel.tr/omis", "unknown"),
+        new("Kent Rehberi", "CBS / harita", "https://maps.arnavutkoy.bel.tr", "unknown"),
+        new("Açık Veri", "CKAN portal", "https://acikveri.ankageo.com", "up"),
+        new("Nirengi API", "Bu omurga", "http://localhost:8080/docs", "up"),
+        new("Hangfire", "Arka plan işleri", "http://localhost:8080/hangfire", "up")
+    ];
+
+    private sealed record AppTile(string Name, string Owner, string Url, string Status)
+    {
+        public string StatusClass => Status switch
+        {
+            "up" => "is-up",
+            "down" => "is-down",
+            _ => "is-unknown"
+        };
+
+        public string StatusLabel => Status switch
+        {
+            "up" => "Ayakta (demo)",
+            "down" => "Düşük",
+            _ => "Kontrol edilmedi"
+        };
+    }
+}

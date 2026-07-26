@@ -1,7 +1,76 @@
 ﻿@page "/"
+@inject NirengiApiClient Api
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Nirengi — Özet</PageTitle>
 
-<h1>Hello, world!</h1>
+<section class="hero-block">
+    <p class="eyebrow">Kent veri omurgası</p>
+    <h1>Nirengi</h1>
+    <p class="lead">Açık kaynaklardan gelen veriyi tek API’de toplar; personel portalı ve işler aynı omurgayı kullanır.</p>
+</section>
 
-Welcome to your new app.
+@if (!string.IsNullOrEmpty(_error))
+{
+    <p class="error">@_error</p>
+}
+else if (_loading)
+{
+    <p class="muted">Yükleniyor…</p>
+}
+else
+{
+    <div class="stat-row">
+        <div class="stat">
+            <span class="stat-label">Kaynak</span>
+            <span class="stat-value">@_sources</span>
+        </div>
+        <div class="stat">
+            <span class="stat-label">Veri seti</span>
+            <span class="stat-value">@_datasets</span>
+        </div>
+        <div class="stat">
+            <span class="stat-label">Kayıt</span>
+            <span class="stat-value">@_records</span>
+        </div>
+        <div class="stat">
+            <span class="stat-label">Veritabanı</span>
+            <span class="stat-value @(_dbReady ? "ok" : "bad")">@(_dbReady ? "hazır" : "yok")</span>
+        </div>
+    </div>
+
+    <p class="muted">Özet API’den canlı çekilir. Senkron için Kaynaklar sayfası veya Hangfire job’ı kullan.</p>
+}
+
+@code {
+    private bool _loading = true;
+    private string? _error;
+    private int _sources;
+    private int _datasets;
+    private int _records;
+    private bool _dbReady;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var ready = await Api.GetReadyAsync();
+            _dbReady = ready?.Database == true;
+
+            var sources = await Api.GetSourcesAsync();
+            var datasets = await Api.GetDatasetsAsync();
+            var records = await Api.GetRecordsAsync();
+
+            _sources = sources?.Total ?? 0;
+            _datasets = datasets?.Total ?? 0;
+            _records = records?.Total ?? 0;
+        }
+        catch (Exception ex)
+        {
+            _error = $"API’ye ulaşılamadı ({ex.Message}). Docker API http://localhost:8080 ayakta mı?";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

@@ -1,0 +1,92 @@
+@page "/data"
+@inject NirengiApiClient Api
+
+<PageTitle>Nirengi — Veri</PageTitle>
+
+<section class="hero-block">
+    <h1>Veri gezgini</h1>
+    <p class="lead">Normalize edilmiş kayıtlar — aynı veri API’den de gelir.</p>
+</section>
+
+@if (!string.IsNullOrEmpty(_error))
+{
+    <p class="error">@_error</p>
+}
+else if (_loading)
+{
+    <p class="muted">Yükleniyor…</p>
+}
+else
+{
+    <div class="filters">
+        <label>
+            Veri seti
+            <select @bind="_datasetFilter" @bind:after="ReloadAsync">
+                <option value="">Tümü</option>
+                @foreach (var ds in _datasets)
+                {
+                    <option value="@ds.Code">@ds.Title (@ds.RecordCount)</option>
+                }
+            </select>
+        </label>
+    </div>
+
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Başlık</th>
+                <th>Set</th>
+                <th>Kategori</th>
+                <th>Son görülme</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in _records)
+            {
+                <tr>
+                    <td>@row.Title</td>
+                    <td>@row.DatasetCode</td>
+                    <td>@(row.Category ?? "—")</td>
+                    <td>@row.LastSeenAt.ToLocalTime().ToString("g")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <p class="muted">Toplam @_total kayıt (sayfa @_page)</p>
+}
+
+@code {
+    private bool _loading = true;
+    private string? _error;
+    private string _datasetFilter = "";
+    private List<DatasetDto> _datasets = [];
+    private List<RecordDto> _records = [];
+    private int _total;
+    private int _page = 1;
+
+    protected override async Task OnInitializedAsync() => await ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            var datasets = await Api.GetDatasetsAsync();
+            _datasets = datasets?.Items ?? [];
+
+            var records = await Api.GetRecordsAsync(string.IsNullOrWhiteSpace(_datasetFilter) ? null : _datasetFilter);
+            _records = records?.Items ?? [];
+            _total = records?.Total ?? 0;
+            _page = records?.Page ?? 1;
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

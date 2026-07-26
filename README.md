@@ -69,8 +69,9 @@ Yayın detayları: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 - [x] Public read API + OpenAPI/Scalar + ETag + ProblemDetails
 - [x] Docker Compose ile çalışır yayın (localhost:8080)
 - [ ] Fly.io / Neon genel internet linki (hesap + `fly deploy`)
-- [ ] Blazor portal + uygulama kataloğu
-- [ ] API key, webhook, Hangfire
+- [x] Hangfire zamanlanmış sync + dashboard (`/hangfire`)
+- [x] Blazor portal (özet, uygulamalar, kaynaklar, veri)
+- [ ] API key, webhook, uygulama sağlık kontrolü (DB)
 
 ## Demo
 

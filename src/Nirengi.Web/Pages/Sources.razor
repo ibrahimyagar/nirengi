@@ -1,0 +1,128 @@
+@page "/sources"
+@inject NirengiApiClient Api
+
+<PageTitle>Nirengi — Kaynaklar</PageTitle>
+
+<section class="hero-block">
+    <h1>Kaynaklar</h1>
+    <p class="lead">Bağlı açık veri kaynakları ve son senkron çalıştırmaları.</p>
+</section>
+
+@if (!string.IsNullOrEmpty(_error))
+{
+    <p class="error">@_error</p>
+}
+else if (_loading)
+{
+    <p class="muted">Yükleniyor…</p>
+}
+else if (_sources is null || _sources.Count == 0)
+{
+    <p class="muted">Kaynak yok. API seed’i çalıştı mı?</p>
+}
+else
+{
+    @foreach (var source in _sources)
+    {
+        <article class="panel">
+            <div class="panel-head">
+                <div>
+                    <h2>@source.Name</h2>
+                    <p class="muted">@source.Code · @source.Type · @(source.IsEnabled ? "açık" : "kapalı")</p>
+                </div>
+                <button class="btn" disabled="@_busy" @onclick="() => SyncAsync(source.Code)">
+                    @(_busyCode == source.Code ? "Senkron…" : "Şimdi senkronla")
+                </button>
+            </div>
+            @if (_lastSync is not null && _lastSync.Source == source.Code)
+            {
+                <p class="ok-text">
+                    @_lastSync.Status — fetched @_lastSync.ItemsFetched,
+                    upserted @_lastSync.ItemsUpserted,
+                    skipped @_lastSync.ItemsSkipped
+                </p>
+            }
+            @if (_runs.TryGetValue(source.Code, out var runs) && runs.Count > 0)
+            {
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Durum</th>
+                            <th>Başlangıç</th>
+                            <th>Fetched</th>
+                            <th>Upserted</th>
+                            <th>Skipped</th>
+                            <th>ms</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var run in runs.Take(5))
+                        {
+                            <tr>
+                                <td>@run.Status</td>
+                                <td>@run.StartedAt.ToLocalTime().ToString("g")</td>
+                                <td>@run.ItemsFetched</td>
+                                <td>@run.ItemsUpserted</td>
+                                <td>@run.ItemsSkipped</td>
+                                <td>@run.DurationMs</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </article>
+    }
+}
+
+@code {
+    private bool _loading = true;
+    private bool _busy;
+    private string? _busyCode;
+    private string? _error;
+    private List<SourceDto>? _sources;
+    private readonly Dictionary<string, List<RunDto>> _runs = new();
+    private SyncResponse? _lastSync;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var page = await Api.GetSourcesAsync();
+            _sources = page?.Items ?? [];
+            foreach (var source in _sources)
+            {
+                var runs = await Api.GetRunsAsync(source.Code);
+                _runs[source.Code] = runs?.Items ?? [];
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task SyncAsync(string code)
+    {
+        _busy = true;
+        _busyCode = code;
+        try
+        {
+            _lastSync = await Api.SyncAsync(code);
+            var runs = await Api.GetRunsAsync(code);
+            _runs[code] = runs?.Items ?? [];
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+            _busyCode = null;
+        }
+    }
+}

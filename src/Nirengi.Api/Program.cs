@@ -13,11 +13,18 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddOpenApi();
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy =>
+        policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod());
+});
 
 var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseCors();
+app.MapNirengiHangfire(builder.Configuration);
 
 var applyMigrations = builder.Configuration.GetValue("Nirengi:ApplyMigrations", app.Environment.IsDevelopment());
 var seedDemoData = builder.Configuration.GetValue("Nirengi:SeedDemoData", app.Environment.IsDevelopment());
@@ -68,6 +75,7 @@ app.MapGet("/", () => Results.Ok(new
     status = "ok",
     message = "Bağımsız demo — container hazır.",
     docs = "/docs",
+    hangfire = "/hangfire",
     openapi = "/openapi/v1.json",
     disclaimer = "Herhangi bir kurumun resmî ürünü değildir."
 }));
