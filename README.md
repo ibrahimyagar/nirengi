@@ -48,7 +48,8 @@ dotnet test
 
 - [x] Solution iskeleti
 - [x] Domain modeli + EF Core + migration
-- [ ] CKAN konnektörü + ingest
+- [x] CKAN konnektörü + WireMock testleri
+- [ ] Ingest pipeline (idempotent upsert)
 - [ ] Public read API + OpenAPI
 - [ ] Canlı deploy
 - [ ] Blazor portal + uygulama kataloğu
