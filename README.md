@@ -47,7 +47,7 @@ dotnet test
 ## Yol haritası
 
 - [x] Solution iskeleti
-- [ ] Domain modeli + EF Core + migration
+- [x] Domain modeli + EF Core + migration
 - [ ] CKAN konnektörü + ingest
 - [ ] Public read API + OpenAPI
 - [ ] Canlı deploy
